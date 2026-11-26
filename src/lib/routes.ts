@@ -6,11 +6,10 @@ export function bookHref(book: string, siteV2 = false): string {
 }
 
 // id สังเคราะห์ของโหมดอ่านทั้งบท `v{n}-book{m}` ไม่มีไฟล์ตอน → ชี้ไป route ทั้งบทแทน
-// อ่านทีละช่วงยังอยู่ที่ /b/ จนกว่าจะมีหน้าอ่านใหม่ /read/
 export function chapterHref(book: string, id: string, siteV2 = false): string {
   const whole = parseBookChapterId(id)
   if (whole) return `${bookHref(book, siteV2)}/chapter/${whole.volume}/${whole.bookChapter}`
-  return `/b/${book}/${id}`
+  return siteV2 ? `/read/${book}/${id}` : `/b/${book}/${id}`
 }
 
 export function bookChapterId(volume: number, bookChapter: number): string {

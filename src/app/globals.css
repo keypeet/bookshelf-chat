@@ -27,6 +27,12 @@
   --font-serif: var(--font-noto-serif-thai), "Iowan Old Style", Georgia, serif;
 }
 
+/* หน้าอ่านของ SITE_V2 เป็นโทนกระดาษเสมอ — ให้ token ของ components/chat ใช้สีกระดาษแม้ <html> เป็น dark */
+.paper-reader {
+  --bg:#eee8db; --card:#fbf8f1; --fg:#25231f; --fg2:#6f685d;
+  --line:#d9d0bf; --accent:#2f6f4e; --bubble-me:#f1ddd3;
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

@@ -87,6 +87,14 @@ export default async function BrowsePage({ searchParams }: BrowseProps) {
           >
             ค้น
           </button>
+          {shelf ? (
+            <Link
+              href={`/shelf/${shelf.id}`}
+              className="inline-flex min-h-10 items-center rounded-full border border-hairline px-4 text-sm font-semibold text-ink no-underline"
+            >
+              ดูชั้นนี้แบบสามมิติ
+            </Link>
+          ) : null}
         </form>
 
         <p className="mb-3 text-[13px] text-ink-soft">พบ {results.length.toLocaleString('th-TH')} เล่ม</p>

@@ -5,7 +5,7 @@ import CoverThumb from '@/components/site/CoverThumb'
 import SiteBar from '@/components/site/SiteBar'
 import { resolveBookAsset } from '@/lib/book-assets'
 import { coverFallbackColor } from '@/lib/cover-color'
-import { getBooksForRequest, getBooksOnShelf, getShelvesForRequest, getShelvesOfBook } from '@/lib/content'
+import { getBooksByShelf, getBooksForRequest, getShelvesForRequest, getShelvesOfBook } from '@/lib/content'
 import { BROWSE_PAGE_SIZE, pageSlice, parsePage } from '@/lib/paging'
 import { isSiteV2 } from '@/lib/site-v2'
 import type { Book } from '@/lib/types'
@@ -44,9 +44,10 @@ export default async function BrowsePage({ searchParams }: BrowseProps) {
   const needle = query.toLocaleLowerCase('th')
   const books = await getBooksForRequest()
   const shelves = (await getShelvesForRequest()).filter((item) => item.id !== 'all')
+  const byShelf = getBooksByShelf(books)
   const shelf = params.shelf ? shelves.find((item) => item.id === params.shelf) : undefined
   const shelfId = shelf?.id ?? ''
-  const pool = shelf ? getBooksOnShelf(shelf.id) : books
+  const pool = shelf ? (byShelf.get(shelf.id) ?? []) : books
   const results = pool.filter((book) => matches(book, needle))
   const paged = pageSlice(results, parsePage(params.page), BROWSE_PAGE_SIZE)
 
@@ -77,7 +78,7 @@ export default async function BrowsePage({ searchParams }: BrowseProps) {
             <option value="">ทุกชั้น ({books.length.toLocaleString('th-TH')})</option>
             {shelves.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} ({getBooksOnShelf(item.id).length.toLocaleString('th-TH')})
+                {item.name} ({(byShelf.get(item.id)?.length ?? 0).toLocaleString('th-TH')})
               </option>
             ))}
           </select>

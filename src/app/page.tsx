@@ -1,9 +1,19 @@
 import Link from 'next/link'
-import { getBooks, getIndexEntries } from '@/lib/content'
+import {
+  getBooks,
+  getBooksByShelf,
+  getBooksForRequest,
+  getIndexEntries,
+  getShelvesForRequest,
+} from '@/lib/content'
 import { bookChapterId, bookChapterTitle, bookHref } from '@/lib/routes'
+import { isSiteV2 } from '@/lib/site-v2'
 import type { IndexEntry } from '@/lib/types'
 import BookCover from '@/components/home/BookCover'
 import ContinueReadingRow from '@/components/home/ContinueReadingRow'
+import LibraryView from '@/components/site/library3d/LibraryView'
+import { MAX_SPINES, woodForShelf, type LobbyResumeBook, type LobbyShelf, type LobbySpineBook } from '@/components/site/library3d/types'
+import { toShelfBook } from '@/components/site/shelf3d/shelf-books'
 
 // ชั้นหนังสือ — ทุกเรื่องใน LIBRARY_DIR; ไม่มีเรื่องเลย (clone ใหม่ไม่มี library) → ข้อความว่าง
 // ชื่อที่แถว "อ่านต่อ" ใช้ — ตอนปกติ + id สังเคราะห์ของโหมดอ่านทั้งบท (id ที่ไม่อยู่ในนี้ = ไม่มีแล้ว)
@@ -31,7 +41,41 @@ function AddBookTile() {
   )
 }
 
-export default function Shelf() {
+function toSpineBook(book: Parameters<typeof toShelfBook>[0]['book']): LobbySpineBook {
+  const shelfBook = toShelfBook({ book, chapterCount: 0 })
+  return {
+    id: shelfBook.id,
+    shortTitle: shelfBook.shortTitle,
+    cover: shelfBook.cover,
+    accent: shelfBook.accent,
+    ink: shelfBook.ink,
+    height: shelfBook.height,
+    thickness: shelfBook.thickness,
+  }
+}
+
+export default async function Shelf() {
+  if (isSiteV2()) {
+    const [shelves, allBooks] = await Promise.all([getShelvesForRequest(), getBooksForRequest()])
+    const byShelf = getBooksByShelf(allBooks)
+    const lobbyShelves: LobbyShelf[] = shelves.map((shelf) => {
+      const books = byShelf.get(shelf.id) ?? []
+      return {
+        id: shelf.id,
+        name: shelf.name,
+        wood: woodForShelf(shelf.id),
+        count: books.length,
+        books: books.slice(0, MAX_SPINES).map(toSpineBook),
+      }
+    })
+    const resumeBooks: LobbyResumeBook[] = allBooks.map((book) => ({
+      slug: book.slug,
+      title: book.title,
+      cover: toShelfBook({ book, chapterCount: 0 }).cover,
+    }))
+    return <LibraryView shelves={lobbyShelves} totalBooks={allBooks.length} resumeBooks={resumeBooks} />
+  }
+
   const books = getBooks()
   const studio = process.env.STUDIO === '1'
 

@@ -119,6 +119,26 @@ export function getBooksOnShelf(shelfId: string): Book[] {
   return getBooks().filter((book) => slugs.has(book.slug))
 }
 
+export function getBooksByShelf(books?: Book[]): Map<string, Book[]> {
+  const list = books ?? getBooks()
+  const file = readShelfFile()
+  if (!file) return new Map([[ALL_SHELF_ID, list]])
+  const map = new Map<string, Book[]>()
+  for (const book of list) {
+    const ids = file.placements[book.slug]
+    if (!Array.isArray(ids)) continue
+    for (const id of ids) {
+      let group = map.get(id)
+      if (!group) {
+        group = []
+        map.set(id, group)
+      }
+      group.push(book)
+    }
+  }
+  return map
+}
+
 export function isBookSlug(slug: string): boolean {
   return BOOK_SLUG.test(slug)
 }

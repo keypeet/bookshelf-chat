@@ -17,6 +17,7 @@ from ..library.repository import LibraryError, NotFound, atomic_write_bytes, che
 from ..library.status import book_status
 
 router = APIRouter(prefix="/api/books", tags=["books"])
+shelves_router = APIRouter(prefix="/api/shelves", tags=["shelves"])
 
 VolumeN = Annotated[int, Path(ge=1, le=999)]
 ImageN = Annotated[int, Path(ge=1, le=9999)]
@@ -216,6 +217,38 @@ class AcceptIn(BaseModel):
 class AcceptOut(BaseModel):
     state: str
     reasons: list[str]
+
+
+class ShelfOut(BaseModel):
+    id: str
+    name: str
+    order: int
+
+
+class ShelvesOut(BaseModel):
+    shelves: list[ShelfOut]
+    placements: dict[str, list[str]]
+
+
+class ShelfCreated(ShelvesOut):
+    shelf: ShelfOut
+
+
+class ShelfCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    id: str | None = None
+
+
+class ShelfPatch(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ShelfOrderIn(BaseModel):
+    ids: list[str]
+
+
+class BookShelvesIn(BaseModel):
+    shelfIds: list[str]
 
 
 def _card(slug: str, card: dict[str, Any]) -> BookCard:
@@ -455,3 +488,38 @@ def keep_raw(
 
     s.repo.require_book(book)
     return s.ocr.keep_raw(book, volume, image, body.provider, body.model)
+
+
+@router.put("/{book}/shelves", response_model=ShelvesOut)
+def set_book_shelves(
+    book: str, body: BookShelvesIn, s: Services = Depends(services)
+) -> dict[str, Any]:
+    return s.repo.set_book_shelves(book, body.shelfIds)
+
+
+@shelves_router.get("", response_model=ShelvesOut)
+def list_shelves(s: Services = Depends(services)) -> dict[str, Any]:
+    return s.repo.shelves_data()
+
+
+@shelves_router.post("", response_model=ShelfCreated, status_code=201)
+def create_shelf(body: ShelfCreate, s: Services = Depends(services)) -> dict[str, Any]:
+    created, data = s.repo.create_shelf(body.name, body.id)
+    return {"shelf": created, **data}
+
+
+@shelves_router.put("/order", response_model=ShelvesOut)
+def reorder_shelves(body: ShelfOrderIn, s: Services = Depends(services)) -> dict[str, Any]:
+    return s.repo.reorder_shelves(body.ids)
+
+
+@shelves_router.patch("/{shelf_id}", response_model=ShelvesOut)
+def update_shelf(
+    shelf_id: str, body: ShelfPatch, s: Services = Depends(services)
+) -> dict[str, Any]:
+    return s.repo.update_shelf(shelf_id, body.name)
+
+
+@shelves_router.delete("/{shelf_id}", response_model=ShelvesOut)
+def delete_shelf(shelf_id: str, s: Services = Depends(services)) -> dict[str, Any]:
+    return s.repo.delete_shelf(shelf_id)

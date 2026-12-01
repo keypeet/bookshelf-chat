@@ -12,6 +12,7 @@ import {
   type PagesOut,
   type ProviderOut,
   type QueueEntry,
+  type ShelvesOut,
   type VolumeStatus,
 } from '@/lib/studio/api'
 import { useJob } from '@/lib/studio/use-job'
@@ -19,6 +20,7 @@ import { getStudioModels } from '@/lib/storage'
 import ChaptersEditor from './ChaptersEditor'
 import ChapterPipeline from './ChapterPipeline'
 import { defaultChoice, modelFor } from './ModelPanel'
+import ShelfPicker from './ShelfPicker'
 import { btnGhost, btnPrimary, card, Notice, Pill, Stepper, StudioNav } from './ui'
 
 type PageState = 'none' | 'running' | 'accepted' | 'review' | 'cover' | 'failed'
@@ -50,6 +52,8 @@ interface Props {
 
 export default function VolumeWorkspace({ book, volume }: Props) {
   const [card_, setCard] = useState<BookCard | null>(null)
+  const [shelvesData, setShelvesData] = useState<ShelvesOut | null>(null)
+  const [savingShelves, setSavingShelves] = useState(false)
   const [status, setStatus] = useState<VolumeStatus | null>(null)
   const [pages, setPages] = useState<PagesOut | null>(null)
   const [queue, setQueue] = useState<QueueEntry[]>([])
@@ -62,18 +66,20 @@ export default function VolumeWorkspace({ book, volume }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [books, st, pg, q, js] = await Promise.all([
+      const [books, st, pg, q, js, sh] = await Promise.all([
         studioApi.books(),
         studioApi.status(book),
         studioApi.pages(book, volume),
         studioApi.queue(book, volume),
         studioApi.jobs(book),
+        studioApi.shelves(),
       ])
       setCard(books.find((b) => b.slug === book) ?? null)
       setStatus(st.volumes.find((v) => v.n === volume) ?? null)
       setPages(pg)
       setQueue(q)
       setJobs(js.filter((j) => j.volume === volume))
+      setShelvesData(sh)
       setError(null)
     } catch (err) {
       setError(errorText(err))
@@ -173,6 +179,34 @@ export default function VolumeWorkspace({ book, volume }: Props) {
                 onChange={(e) => e.target.files?.[0] && uploadPdf(e.target.files[0])}
               />
             </label>
+          ) : null}
+          {shelvesData ? (
+            <div className="basis-full border-t border-hairline pt-3">
+              <ShelfPicker
+                shelves={shelvesData.shelves}
+                value={shelvesData.placements[book] ?? []}
+                disabled={savingShelves}
+                onChange={(next) => {
+                  setSavingShelves(true)
+                  setError(null)
+                  void studioApi
+                    .setBookShelves(book, next)
+                    .then(setShelvesData)
+                    .catch((err) => setError(errorText(err)))
+                    .finally(() => setSavingShelves(false))
+                }}
+                onCreateShelf={async (name) => {
+                  try {
+                    const created = await studioApi.createShelf(name)
+                    setShelvesData({ shelves: created.shelves, placements: created.placements })
+                    return created.shelf
+                  } catch (err) {
+                    setError(errorText(err))
+                    return null
+                  }
+                }}
+              />
+            </div>
           ) : null}
         </section>
 

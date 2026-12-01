@@ -19,6 +19,7 @@ from .core.security import StudioGuard
 from .core.services import Services
 from .infrastructure.llm import InvalidChoice, LlmError, ProviderUnavailable, UnknownProvider
 from .modules.books.router import router as books_router
+from .modules.books.router import shelves_router
 from .modules.convert.router import router as convert_router
 from .modules.jobs.router import router as jobs_router
 from .modules.jobs.runner import JobNotFound
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
 
     app.include_router(providers_router)
     app.include_router(books_router)
+    app.include_router(shelves_router)
     app.include_router(ocr_router)
     app.include_router(jobs_router)
     app.include_router(convert_router)

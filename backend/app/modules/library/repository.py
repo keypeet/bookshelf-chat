@@ -43,6 +43,29 @@ def check_slug(slug: str) -> str:
     return slug
 
 
+def check_shelf_id(shelf_id: str) -> str:
+    if not SLUG.fullmatch(shelf_id) or shelf_id == "all":
+        raise LibraryError(
+            "A shelf id uses a-z, 0-9 and '-', starting with a letter or digit, "
+            "and cannot be 'all'."
+        )
+    return shelf_id
+
+
+def _slugify_shelf_id(name: str, existing: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60]
+    if not base or base == "all":
+        base = "shelf"
+    if base not in existing:
+        return base
+    n = 2
+    while True:
+        candidate = f"{base[:56]}-{n}"
+        if candidate not in existing:
+            return candidate
+        n += 1
+
+
 def atomic_write_bytes(path: Path, data: bytes) -> None:
     """Write to a temp file beside the target, then swap it in.
 
@@ -322,3 +345,135 @@ class LibraryRepository:
                 self.require_book(slug) / "summaries" / f"v{volume}.json", value
             ),
         )
+
+    # --- shelves (library/shelves.json)
+
+    def _shelves_path(self) -> Path:
+        return self.root / "shelves.json"
+
+    def _read_shelves_raw(self) -> dict[str, Any]:
+        data = read_json(self._shelves_path(), {"shelves": [], "placements": {}})
+        shelves = [
+            {"id": str(s["id"]), "name": str(s["name"]), "order": int(s["order"])}
+            for s in data.get("shelves", [])
+        ]
+        placements = {
+            str(k): [str(sid) for sid in v]
+            for k, v in data.get("placements", {}).items()
+            if isinstance(v, list)
+        }
+        return {"shelves": shelves, "placements": placements}
+
+    def _filtered_placements(self, placements: dict[str, list[str]]) -> dict[str, list[str]]:
+        known_books = set(self.list_slugs())
+        return {slug: ids for slug, ids in placements.items() if slug in known_books and ids}
+
+    def _write_shelves(
+        self, shelves: list[dict[str, Any]], placements: dict[str, list[str]]
+    ) -> dict[str, Any]:
+        ordered = sorted(shelves, key=lambda s: (s["order"], s["id"]))
+        normalized = [
+            {"id": s["id"], "name": s["name"], "order": idx}
+            for idx, s in enumerate(ordered, start=1)
+        ]
+        clean_placements = {slug: ids for slug, ids in placements.items() if ids}
+        atomic_write_json(
+            self._shelves_path(),
+            {"shelves": normalized, "placements": clean_placements},
+        )
+        return {
+            "shelves": normalized,
+            "placements": self._filtered_placements(clean_placements),
+        }
+
+    def shelves_data(self) -> dict[str, Any]:
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            ordered = sorted(raw["shelves"], key=lambda s: (s["order"], s["id"]))
+            return {
+                "shelves": ordered,
+                "placements": self._filtered_placements(raw["placements"]),
+            }
+
+    def create_shelf(
+        self, name: str, shelf_id: str | None = None
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        clean = name.strip()
+        if not clean:
+            raise LibraryError("Shelf name cannot be empty.")
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            shelves = raw["shelves"]
+            if any(s["name"].strip().lower() == clean.lower() for s in shelves):
+                raise Conflict(f"Shelf {clean!r} already exists.")
+            existing_ids = {s["id"] for s in shelves}
+            if shelf_id is not None:
+                sid = check_shelf_id(shelf_id)
+                if sid in existing_ids:
+                    raise Conflict(f"Shelf id {sid!r} already exists.")
+            else:
+                sid = _slugify_shelf_id(clean, existing_ids)
+            next_order = max((s["order"] for s in shelves), default=0) + 1
+            shelves.append({"id": sid, "name": clean, "order": next_order})
+            data = self._write_shelves(shelves, raw["placements"])
+            created = next(s for s in data["shelves"] if s["id"] == sid)
+            return created, data
+
+    def update_shelf(self, shelf_id: str, name: str) -> dict[str, Any]:
+        sid = check_shelf_id(shelf_id)
+        clean = name.strip()
+        if not clean:
+            raise LibraryError("Shelf name cannot be empty.")
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            shelves = raw["shelves"]
+            target = next((s for s in shelves if s["id"] == sid), None)
+            if target is None:
+                raise NotFound(f"No shelf {sid!r}.")
+            if any(s["id"] != sid and s["name"].strip().lower() == clean.lower() for s in shelves):
+                raise Conflict(f"Shelf {clean!r} already exists.")
+            target["name"] = clean
+            return self._write_shelves(shelves, raw["placements"])
+
+    def delete_shelf(self, shelf_id: str) -> dict[str, Any]:
+        sid = check_shelf_id(shelf_id)
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            shelves = raw["shelves"]
+            if not any(s["id"] == sid for s in shelves):
+                raise NotFound(f"No shelf {sid!r}.")
+            remaining = [s for s in shelves if s["id"] != sid]
+            placements = {
+                slug: [item for item in ids if item != sid]
+                for slug, ids in raw["placements"].items()
+            }
+            return self._write_shelves(remaining, placements)
+
+    def reorder_shelves(self, ids: list[str]) -> dict[str, Any]:
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            by_id = {s["id"]: s for s in raw["shelves"]}
+            if len(ids) != len(raw["shelves"]) or set(ids) != set(by_id):
+                raise LibraryError("Shelf order must include every existing shelf exactly once.")
+            reordered = [{**by_id[sid], "order": idx} for idx, sid in enumerate(ids, start=1)]
+            return self._write_shelves(reordered, raw["placements"])
+
+    def set_book_shelves(self, slug: str, shelf_ids: list[str]) -> dict[str, Any]:
+        self.require_book(slug)
+        with self.lock("_shelves"):
+            raw = self._read_shelves_raw()
+            known = {s["id"] for s in raw["shelves"]}
+            deduped: list[str] = []
+            seen: set[str] = set()
+            for sid in shelf_ids:
+                if sid not in known:
+                    raise LibraryError(f"Unknown shelf {sid!r}.")
+                if sid not in seen:
+                    seen.add(sid)
+                    deduped.append(sid)
+            placements = dict(raw["placements"])
+            if deduped:
+                placements[slug] = deduped
+            else:
+                placements.pop(slug, None)
+            return self._write_shelves(raw["shelves"], placements)

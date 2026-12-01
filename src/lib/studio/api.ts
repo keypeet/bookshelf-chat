@@ -28,6 +28,13 @@ export type BlockIn = S['BlockIn']
 export type Proposal = S['Proposal']
 export type StoryOut = S['StoryOut']
 export type VolumeStory = S['VolumeStory']
+export type ShelfOut = S['ShelfOut']
+export type ShelvesOut = S['ShelvesOut']
+export type ShelfCreated = S['ShelfCreated']
+export type ShelfCreate = S['ShelfCreate']
+export type ShelfPatch = S['ShelfPatch']
+export type ShelfOrderIn = S['ShelfOrderIn']
+export type BookShelvesIn = S['BookShelvesIn']
 
 export class ApiError extends Error {
   constructor(
@@ -82,6 +89,16 @@ export const studioApi = {
   coverFromPage: (book: string, volume: number, image: number) =>
     call<BookCard>(`${b(book)}/cover/from-page`, { method: 'POST', json: { volume, image } }),
   status: (book: string) => call<BookStatus>(`${b(book)}/status`),
+  shelves: () => call<ShelvesOut>('/shelves'),
+  createShelf: (name: string, id?: string) =>
+    call<ShelfCreated>('/shelves', { method: 'POST', json: { name, ...(id ? { id } : {}) } }),
+  updateShelf: (id: string, name: string) =>
+    call<ShelvesOut>(`/shelves/${encodeURIComponent(id)}`, { method: 'PATCH', json: { name } }),
+  deleteShelf: (id: string) =>
+    call<ShelvesOut>(`/shelves/${encodeURIComponent(id)}`, { method: 'DELETE', json: {} }),
+  reorderShelves: (ids: string[]) => call<ShelvesOut>('/shelves/order', { method: 'PUT', json: { ids } }),
+  setBookShelves: (book: string, shelfIds: string[]) =>
+    call<ShelvesOut>(`${b(book)}/shelves`, { method: 'PUT', json: { shelfIds } }),
   setChapters: (book: string, volume: number, body: ChaptersIn) =>
     call<BookCard>(`${b(book)}/volumes/${volume}/chapters`, { method: 'PUT', json: body }),
   uploadSource: (book: string, volume: number, file: File) =>

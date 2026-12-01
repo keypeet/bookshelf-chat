@@ -1,8 +1,9 @@
 'use client'
 
-// เพิ่ม/แก้หนังสือ + ปก 2 แบบ (D12): อัปโหลดรูป หรือสีพื้น + ชื่อเรื่อง — "จากหน้า PDF" มาหลังเฟส 4
+// เพิ่ม/แก้หนังสือ + ปก + วางบนชั้น (D12)
 import { useState } from 'react'
-import { errorText, studioApi, type BookCard } from '@/lib/studio/api'
+import { errorText, studioApi, type BookCard, type ShelfOut, type ShelvesOut } from '@/lib/studio/api'
+import ShelfPicker from './ShelfPicker'
 import { btnPrimary, card, input, Notice, Stepper } from './ui'
 
 const COLORS: [string, string][] = [
@@ -15,14 +16,23 @@ const COLORS: [string, string][] = [
 
 interface Props {
   book: BookCard | null // null = เพิ่มเรื่องใหม่
+  shelves: ShelfOut[]
+  initialShelfIds: string[]
+  onShelvesChange: (next: ShelvesOut) => void
   onSaved: (book: BookCard, message: string) => void // ข้อความแสดงที่หน้าแม่ เพราะฟอร์มถูกสร้างใหม่หลังสร้างเรื่อง
 }
 
-export default function BookForm({ book, onSaved }: Props) {
+function sameIds(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((id, index) => id === b[index])
+}
+
+export default function BookForm({ book, shelves, initialShelfIds, onShelvesChange, onSaved }: Props) {
   const [slug, setSlug] = useState('')
   const [title, setTitle] = useState(book?.title ?? '')
   const [author, setAuthor] = useState(book?.author ?? '')
   const [styleNotes, setStyleNotes] = useState(book?.styleNotes ?? '')
+  const [shelfIds, setShelfIds] = useState<string[]>(initialShelfIds)
   const [coverMode, setCoverMode] = useState<'upload' | 'color' | 'page'>(book?.cover ? 'upload' : 'color')
   const [pageVolume, setPageVolume] = useState(1)
   const [pageImage, setPageImage] = useState(1)
@@ -56,6 +66,9 @@ export default function BookForm({ book, onSaved }: Props) {
       }
       if (coverMode === 'upload' && file) saved = await studioApi.uploadCover(saved.slug, file)
       if (coverMode === 'page') saved = await studioApi.coverFromPage(saved.slug, pageVolume, pageImage)
+      if (book ? !sameIds(shelfIds, initialShelfIds) : shelfIds.length > 0) {
+        onShelvesChange(await studioApi.setBookShelves(saved.slug, shelfIds))
+      }
       onSaved(saved, book ? 'บันทึกแล้ว' : `สร้าง ${saved.slug} แล้ว`)
     } catch (err) {
       setMessage({ tone: 'error', text: errorText(err) })
@@ -155,6 +168,22 @@ export default function BookForm({ book, onSaved }: Props) {
           </div>
         )}
       </fieldset>
+      <ShelfPicker
+        shelves={shelves}
+        value={shelfIds}
+        onChange={setShelfIds}
+        onCreateShelf={async (name) => {
+          try {
+            const created = await studioApi.createShelf(name)
+            onShelvesChange({ shelves: created.shelves, placements: created.placements })
+            return created.shelf
+          } catch (err) {
+            setMessage({ tone: 'error', text: errorText(err) })
+            return null
+          }
+        }}
+        disabled={busy}
+      />
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       <button type="submit" className={btnPrimary} disabled={busy}>
         {busy ? 'กำลังบันทึก…' : book ? 'บันทึกการแก้ไข' : 'สร้างหนังสือ'}

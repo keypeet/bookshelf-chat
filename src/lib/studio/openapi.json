@@ -922,6 +922,251 @@
         }
       }
     },
+    "/api/books/{book}/shelves": {
+      "put": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Set Book Shelves",
+        "operationId": "set_book_shelves_api_books__book__shelves_put",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Book"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookShelvesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shelves": {
+      "get": {
+        "tags": [
+          "shelves"
+        ],
+        "summary": "List Shelves",
+        "operationId": "list_shelves_api_shelves_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shelves"
+        ],
+        "summary": "Create Shelf",
+        "operationId": "create_shelf_api_shelves_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shelves/order": {
+      "put": {
+        "tags": [
+          "shelves"
+        ],
+        "summary": "Reorder Shelves",
+        "operationId": "reorder_shelves_api_shelves_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shelves/{shelf_id}": {
+      "patch": {
+        "tags": [
+          "shelves"
+        ],
+        "summary": "Update Shelf",
+        "operationId": "update_shelf_api_shelves__shelf_id__patch",
+        "parameters": [
+          {
+            "name": "shelf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shelf Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shelves"
+        ],
+        "summary": "Delete Shelf",
+        "operationId": "delete_shelf_api_shelves__shelf_id__delete",
+        "parameters": [
+          {
+            "name": "shelf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shelf Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelvesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ocr/jobs": {
       "post": {
         "tags": [
@@ -2320,6 +2565,22 @@
         "type": "object",
         "title": "BookPatch",
         "description": "Only the fields sent are changed; send null to remove an optional field."
+      },
+      "BookShelvesIn": {
+        "properties": {
+          "shelfIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shelfids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shelfIds"
+        ],
+        "title": "BookShelvesIn"
       },
       "BookStatus": {
         "properties": {
@@ -3762,6 +4023,144 @@
           "model"
         ],
         "title": "ScanJobIn"
+      },
+      "ShelfCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ShelfCreate"
+      },
+      "ShelfCreated": {
+        "properties": {
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/ShelfOut"
+            },
+            "type": "array",
+            "title": "Shelves"
+          },
+          "placements": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Placements"
+          },
+          "shelf": {
+            "$ref": "#/components/schemas/ShelfOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shelves",
+          "placements",
+          "shelf"
+        ],
+        "title": "ShelfCreated"
+      },
+      "ShelfOrderIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "ShelfOrderIn"
+      },
+      "ShelfOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "order"
+        ],
+        "title": "ShelfOut"
+      },
+      "ShelfPatch": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ShelfPatch"
+      },
+      "ShelvesOut": {
+        "properties": {
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/ShelfOut"
+            },
+            "type": "array",
+            "title": "Shelves"
+          },
+          "placements": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Placements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shelves",
+          "placements"
+        ],
+        "title": "ShelvesOut"
       },
       "SourceOut": {
         "properties": {
